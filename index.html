@@ -103,6 +103,12 @@
     if (d.c41 === 'push-ask') { appli = e.source; if (osPret) document.getElementById('push').hidden = false; else envoyerEtat(); return; }
     if (d.c41 === 'push-stop') { if (osPret && window.OneSignal) OneSignal.User.PushSubscription.optOut().then(envoyerEtat, envoyerEtat); return; }
     if (d.c41 === 'badge') { pastille(Number(d.n) || 0); return; }
+    if (d.c41 === 'recharger') {
+      // L'appli ne répond plus (liaison perdue après une mise en veille) : on la relance, au plus une fois par minute
+      var der = 0; try { der = Number(sessionStorage.getItem('c41_recharge') || 0); } catch (x) {}
+      if (navigator.onLine !== false && Date.now() - der > 60000) { try { sessionStorage.setItem('c41_recharge', String(Date.now())); } catch (x) {} location.reload(); }
+      return;
+    }
     if (d.c41 === 'share-vcf') {
       // Partage du fichier des contacts : ouvre le menu Partager du téléphone (puis « Contacts » › « Ajouter les … contacts »)
       var src = e.source, rep = function (r) { try { src.postMessage({ c41: 'share-vcf-rep', r: r }, '*'); } catch (x) {} };
