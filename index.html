@@ -112,6 +112,14 @@
     if (!/(^|\.)googleusercontent\.com$/.test(hote)) return;
     var d = e.data || {};
     if (d.c41 === 'pret') { cacherApercu(); return; }
+    if (d.c41 === 'geo-ask') {
+      // Position du téléphone pour la carte du scanner de vin (point de départ de l'itinéraire)
+      var gsrc = e.source, gori = e.origin;
+      var grep = function (r) { try { r.c41 = 'geo'; gsrc.postMessage(r, gori); } catch (x) {} };
+      if (!navigator.geolocation) { grep({ err: 'indisponible' }); return; }
+      navigator.geolocation.getCurrentPosition(function (p) { grep({ lat: p.coords.latitude, lon: p.coords.longitude }); }, function (er) { grep({ err: String(er && er.code) }); }, { enableHighAccuracy: false, maximumAge: 600000, timeout: 8000 });
+      return;
+    }
     if (d.c41 === 'apercu') {
       try {
         var taille = String(d.html || '').length + String(d.css || '').length;
