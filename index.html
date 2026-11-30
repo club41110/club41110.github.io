@@ -24,6 +24,10 @@
   #push button { font: 700 16px Arial, Helvetica, sans-serif; border: 0; border-radius: 14px; padding: 13px 16px; width: 100%; margin-top: 10px; cursor: pointer; }
   #push .oui { background: #E30613; color: #fff; margin-top: 18px; }
   #push .non { background: #efefec; color: #1f1f1e; }
+  /* Aperçu instantané : la dernière page d'accueil, affichée le temps que l'appli démarre */
+  #apercu { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 5; background: #EFEFEC; pointer-events: none; transition: opacity .3s; }
+  #apercuBar { position: fixed; left: 0; top: env(safe-area-inset-top); height: 3px; width: 30%; background: #E30613; z-index: 6; pointer-events: none; animation: c41bar 1.1s ease-in-out infinite; }
+  @keyframes c41bar { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
 </style>
 </head>
 <body>
@@ -79,15 +83,46 @@
     OneSignal.Notifications.requestPermission().then(function () { if (Notification.permission === 'granted' && abo.optedIn === false) return abo.optIn(); }).then(envoyerEtat, envoyerEtat);
   };
 
+  // ---- Aperçu instantané : la dernière page d'accueil s'affiche tout de suite, le temps que l'appli démarre ----
+  function cacherApercu() {
+    var a = document.getElementById('apercu'), b = document.getElementById('apercuBar');
+    if (b) b.remove();
+    if (a) { a.style.opacity = '0'; setTimeout(function () { if (a.parentNode) a.remove(); }, 350); }
+  }
+  (function () {
+    try {
+      if (!lireJeton()) return;
+      var m = JSON.parse(localStorage.getItem('c41_apercu') || 'null');
+      if (!m || !m.html || Date.now() - (m.t || 0) > 14 * 864e5) return;
+      var at = function (l) { return (l || []).map(function (x) { return String(x[0]).replace(/[^\w:-]/g, '') + '="' + String(x[1]).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"'; }).join(' '); };
+      var f = document.createElement('iframe');
+      f.id = 'apercu'; f.setAttribute('sandbox', ''); f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+      f.srcdoc = '<!DOCTYPE html><html ' + at(m.ha) + '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
+        + (m.liens || []).map(function (h) { return /^https:\/\/[\w.-]+\//.test(h) ? '<link rel="stylesheet" href="' + String(h).replace(/"/g, '') + '">' : ''; }).join('')
+        + '<style>' + String(m.css || '').replace(/<\/style/gi, '') + '</style></head><body ' + at(m.ba) + '>' + m.html + '</body></html>';
+      document.body.appendChild(f);
+      var b = document.createElement('div'); b.id = 'apercuBar'; document.body.appendChild(b);
+      setTimeout(cacherApercu, 12000);
+    } catch (x) {}
+  })();
+
   window.addEventListener('message', function (e) {
     var hote = '';
     try { hote = new URL(e.origin).hostname; } catch (x) { return; }
     if (!/(^|\.)googleusercontent\.com$/.test(hote)) return;
     var d = e.data || {};
+    if (d.c41 === 'pret') { cacherApercu(); return; }
+    if (d.c41 === 'apercu') {
+      try {
+        var taille = String(d.html || '').length + String(d.css || '').length;
+        if (d.html && taille < 1500000) localStorage.setItem('c41_apercu', JSON.stringify({ t: Date.now(), html: String(d.html), css: String(d.css || ''), liens: (d.liens || []).slice(0, 5), ha: d.ha || [], ba: d.ba || [] }));
+      } catch (x) {}
+      return;
+    }
     if (d.c41 === 'token') {
       try {
         if (d.token && /^[\w-]{10,}$/.test(d.token)) localStorage.setItem('c41_token', d.token);
-        else localStorage.removeItem('c41_token');
+        else { localStorage.removeItem('c41_token'); localStorage.removeItem('c41_apercu'); }
       } catch (x) {}
       if (!d.token && osPret && window.OneSignal) { try { OneSignal.logout(); } catch (x) {} pastille(0); }
       return;
